@@ -35,7 +35,8 @@
   "scripts": {
     "build": "tsup",
     "dev": "tsup --watch",
-    "start:http": "node dist/http.js"
+    "start:http": "node dist/http.js",
+    "generate:animation": "tsup --config prototypes/animation/tsup.config.ts && node prototypes/animation/dist/generate.js"
   },
   "engines": {
     "node": ">=18"
