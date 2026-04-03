@@ -1,5 +1,5 @@
 {
-  "name": "scry",
+  "name": "@safekeepit/scry",
   "version": "1.0.0",
   "description": "MCP server that renders 3D gemstones to SVG and PNG",
   "keywords": [
@@ -12,10 +12,13 @@
     "ai",
     "llm"
   ],
-  "homepage": "https://github.com/serialseb/scry#readme",
+  "homepage": "https://github.com/SafeKeepIt/scry#readme",
   "repository": {
     "type": "git",
-    "url": "https://github.com/serialseb/scry.git"
+    "url": "https://github.com/SafeKeepIt/scry.git"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
   },
   "license": "MIT",
   "author": "serialseb",
