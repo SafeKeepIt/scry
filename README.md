@@ -4,6 +4,13 @@
 
 Scry is a [Model Context Protocol](https://modelcontextprotocol.io) server that gives AI models the ability to visualise gemstones in three dimensions. Ask a model to render a diamond, adjust its cut proportions, shift the light, or search for a reference image — all without leaving the conversation.
 
+<p align="center">
+  <img src="docs/diamond.svg" width="160" alt="Diamond brilliant cut" title="Diamond">
+  <img src="docs/ruby.svg" width="160" alt="Ruby brilliant cut" title="Ruby">
+  <img src="docs/emerald.svg" width="160" alt="Emerald step cut" title="Emerald">
+  <img src="docs/crystal.svg" width="160" alt="Crystal spike" title="Crystal">
+</p>
+
 ---
 
 ## What it does
