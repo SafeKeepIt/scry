@@ -46,7 +46,7 @@ jobs:
             NEXT="0.0.1-alpha.1+${COUNT}.${SHORT_SHA}"
           else
             BASE=$(echo "$LAST_VERSION" | cut -d'-' -f1)
-            PRERELEASE=$(echo "$LAST_VERSION" | grep -oP '(?<=-)\w+\.\d+' || true)
+            PRERELEASE=$(echo "$LAST_VERSION" | sed -n 's/^[^-]*-\([^+]*\).*/\1/p')
 
             if [ -z "$PRERELEASE" ]; then
               # Stable release → bump patch, restart alpha.1
