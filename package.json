@@ -35,8 +35,7 @@
   "scripts": {
     "build": "tsup",
     "dev": "tsup --watch",
-    "start:http": "node dist/http.js",
-    "prepublishOnly": "npm run build"
+    "start:http": "node dist/http.js"
   },
   "engines": {
     "node": ">=18"

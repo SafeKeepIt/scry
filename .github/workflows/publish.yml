@@ -2,31 +2,94 @@ name: Publish
 
 on:
   push:
-    tags:
-      - '[0-9]*'
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      registry:
+        description: Registry to publish to
+        type: choice
+        options: [github, npm]
+        default: github
 
 jobs:
-  publish:
+  build:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
 
-      - uses: actions/setup-node@v4
+      - name: Fetch notes
+        run: git fetch origin 'refs/notes/*:refs/notes/*' || true
+
+      - name: Compute version
+        id: version
+        run: |
+          VERSION="$(bash .github/scripts/compute-version.sh)"
+          VERSION="${VERSION//+/.}"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v6
         with:
           node-version: 20
           cache: npm
-          registry-url: https://npm.pkg.github.com
-          scope: "@safekeep"
 
       - run: npm ci
 
-      - name: Set version from tag
-        run: npm version ${{ github.ref_name }} --no-git-tag-version
+      - name: Set npm version and build
+        run: |
+          npm version "${{ steps.version.outputs.version }}" --no-git-tag-version
+          npm run build
 
-      - run: npm publish
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Pack package
+        run: npm pack
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package
+          path: "*.tgz"
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+
+    permissions:
+      packages: write
+      contents: write
+
+    env:
+      is_npm: ${{ github.event_name == 'workflow_dispatch' && inputs.registry == 'npm' }}
+
+      REGISTRY_URL: ${{
+          case(env.is_npm, 'https://registry.npmjs.org','https://npm.pkg.github.com')
+        }}
+
+      NODE_AUTH_TOKEN: ${{
+          case(env.is_npm, secrets.NPM_TOKEN, secrets.GITHUB_TOKEN)
+        }}
+        
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: package
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 20
+          registry-url: ${{ env.REGISTRY_URL }}
+          scope: "@safekeepit"
+
+      - name: Publish package
+        run: npm publish *.tgz
+
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Record released note
+        run: bash .github/scripts/record-released.sh "${{ needs.build.outputs.version }}"
