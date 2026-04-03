@@ -19,8 +19,7 @@ while IFS= read -r sha; do
   fi
 
   # Extract count from "📦 N" in commit message
-  msg=$(git log -1 --format="%B" "$sha")
-  count=$(printf '%s' "$msg" | grep -oE '[0-9]+' <<< "$(printf '%s' "$msg" | grep '📦')" | head -1 || true)
+  count=$(git log -1 --format="%B" "$sha" | grep -oE '📦 [0-9]+' | grep -oE '[0-9]+' | head -1 || true)
   count=${count:-1}
 
   git notes append -m "commit-count: $count" "$sha"
