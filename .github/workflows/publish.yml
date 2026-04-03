@@ -1,8 +1,9 @@
 name: Publish
 
 on:
-  release:
-    types: [published]
+  push:
+    tags:
+      - '[0-9]*'
 
 jobs:
   publish:
@@ -19,9 +20,13 @@ jobs:
           node-version: 20
           cache: npm
           registry-url: https://npm.pkg.github.com
-          scope: "@safekeepit"
+          scope: "@safekeep"
 
       - run: npm ci
+
+      - name: Set version from tag
+        run: npm version ${{ github.ref_name }} --no-git-tag-version
+
       - run: npm publish
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

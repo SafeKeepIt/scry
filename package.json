@@ -1,5 +1,5 @@
 {
-  "name": "@safekeepit/scry",
+  "name": "@safekeep/scry",
   "version": "1.0.0",
   "description": "MCP server that renders 3D gemstones to SVG and PNG",
   "keywords": [
