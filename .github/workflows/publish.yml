@@ -2,36 +2,77 @@ name: Publish
 
 on:
   push:
-    tags:
-      - '[0-9]*'
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      registry:
+        description: Registry to publish to
+        type: choice
+        options: [github, npm]
+        default: github
 
 jobs:
-  publish:
+  build:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      packages: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Fetch notes
+        run: git fetch origin 'refs/notes/*:refs/notes/*' || true
+
+      - name: Compute version
+        id: version
+        run: echo "version=$(bash .github/scripts/compute-version.sh)" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: npm
-          registry-url: https://npm.pkg.github.com
-          scope: "@safekeep"
 
       - run: npm ci
 
-      - name: Set version from tag
-        run: npm version ${{ github.ref_name }} --no-git-tag-version
+      - name: Set version and build
+        run: |
+          npm version "${{ steps.version.outputs.version }}" --no-git-tag-version
+          npm run build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: |
+            dist/
+            package.json
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+      contents: write
+
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          registry-url: ${{ (github.event_name == 'workflow_dispatch' && inputs.registry == 'npm') && 'https://registry.npmjs.org' || 'https://npm.pkg.github.com' }}
+          scope: "@safekeep"
 
       - run: npm publish
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ (github.event_name == 'workflow_dispatch' && inputs.registry == 'npm') && secrets.NPM_TOKEN || secrets.GITHUB_TOKEN }}
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Record released note
-        run: bash .github/scripts/record-released.sh "${{ github.ref_name }}"
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash .github/scripts/record-released.sh "${{ needs.build.outputs.version }}"

@@ -48,6 +48,12 @@ You must add a tag named `archive/<feature-id>` to the feature branch you're mer
 
 ### Merge squash
 
+Before merging, record the commit count of the feature branch:
+
+```
+N=$(git rev-list main..f/<feature-id> --count)
+```
+
 You must merge squash the feature branch onto the `main` branch, folowing this template.
 
 ```
@@ -68,6 +74,18 @@ Co-authored-by: <model> <junie@serialseb.com>
 - `<branch>` - The feature branch you are merging
 - `<lead-time>` Human-readable lead time (e.g., "2d 8h", "1m 2d"), the time it took between the first commit and the merge commit.
 - For anything else follow the rules in the git-commit skill.
+
+After creating the squash commit, write the commit count as a git note on the new HEAD:
+
+```
+git notes add -m "commit-count: $N"
+```
+
+When pushing, always include notes so CI can read the count for versioning:
+
+```
+git push origin main refs/notes/commits
+```
 
 ### Delete branch
 
