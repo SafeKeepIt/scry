@@ -1,15 +1,41 @@
 {
   "name": "scry",
   "version": "1.0.0",
-  "description": "MCP server that renders 3D gemstones to SVG",
+  "description": "MCP server that renders 3D gemstones to SVG and PNG",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "gemstone",
+    "3d",
+    "svg",
+    "rendering",
+    "ai",
+    "llm"
+  ],
+  "homepage": "https://github.com/serialseb/scry#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/serialseb/scry.git"
+  },
+  "license": "MIT",
+  "author": "serialseb",
   "main": "dist/index.js",
   "bin": {
     "scry": "dist/index.js"
   },
+  "files": [
+    "dist/",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
     "build": "tsup",
     "dev": "tsup --watch",
-    "start:http": "node dist/http.js"
+    "start:http": "node dist/http.js",
+    "prepublishOnly": "npm run build"
+  },
+  "engines": {
+    "node": ">=18"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.12.1",
@@ -25,6 +51,5 @@
     "@types/three": "^0.175.0",
     "tsup": "^8.4.0",
     "typescript": "^5.5.3"
-  },
-  "private": true
+  }
 }

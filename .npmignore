@@ -1,0 +1,6 @@
+src/
+.claude/
+.ai/
+tsup.config.ts
+tsconfig.json
+*.jsonl
