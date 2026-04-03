@@ -1,4 +1,4 @@
-import { CutGeometry, Point3, Face } from "../../types";
+import { CutGeometry, CutProportions, Point3, Face } from "../../types";
 
 /** Superellipse point for rounded-square outline */
 function superellipse(angle: number, radius: number, n: number): [number, number] {
@@ -9,10 +9,10 @@ function superellipse(angle: number, radius: number, n: number): [number, number
   return [x, z];
 }
 
-export function createCushionCut(): CutGeometry {
-  const crownHeight = 0.3;
-  const pavilionDepth = 0.75;
-  const tableRadius = 0.4;
+export function createCushionCut(p: CutProportions = {}): CutGeometry {
+  const crownHeight = p.crownHeight ?? 0.3;
+  const pavilionDepth = p.pavilionDepth ?? 0.75;
+  const tableRadius = p.tableSize ?? 0.4;
   const girdleRadius = 1.0;
   const sides = 12;
   const squareness = 3.5;
@@ -52,7 +52,6 @@ export function createCushionCut(): CutGeometry {
     const te1 = 1 + ((i + 1) % sides);
     const g0 = 13 + i;
     const g1 = 13 + ((i + 1) % sides);
-
     faces.push([te0, g0, g1]);
     faces.push([te0, g1, te1]);
   }
@@ -66,8 +65,7 @@ export function createCushionCut(): CutGeometry {
 
   return {
     name: "cushion",
-    description:
-      "Cushion cut — rounded square outline with brilliant-style faceting",
+    description: "Cushion cut — rounded square outline with brilliant-style faceting",
     vertices,
     faces,
   };

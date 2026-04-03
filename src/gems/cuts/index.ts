@@ -1,17 +1,19 @@
-import { CutGeometry } from "../../types";
+import { CutGeometry, CutProportions } from "../../types";
 import { createBrilliantCut } from "./brilliant";
 import { createCushionCut } from "./cushion";
 import { createEmeraldCut } from "./emerald";
 
-const CUTS: Record<string, () => CutGeometry> = {
+type CutFactory = (p?: CutProportions) => CutGeometry;
+
+const CUTS: Record<string, CutFactory> = {
   brilliant: createBrilliantCut,
   cushion: createCushionCut,
   emerald: createEmeraldCut,
 };
 
-export function getCut(name: string): CutGeometry | undefined {
+export function getCut(name: string, proportions?: CutProportions): CutGeometry | undefined {
   const factory = CUTS[name.toLowerCase()];
-  return factory ? factory() : undefined;
+  return factory ? factory(proportions) : undefined;
 }
 
 export function listCuts(): CutGeometry[] {

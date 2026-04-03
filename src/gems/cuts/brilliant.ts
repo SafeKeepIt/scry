@@ -1,9 +1,9 @@
-import { CutGeometry, Point3, Face } from "../../types";
+import { CutGeometry, CutProportions, Point3, Face } from "../../types";
 
-export function createBrilliantCut(): CutGeometry {
-  const crownHeight = 0.35;
-  const pavilionDepth = 0.85;
-  const tableRadius = 0.45;
+export function createBrilliantCut(p: CutProportions = {}): CutGeometry {
+  const crownHeight = p.crownHeight ?? 0.35;
+  const pavilionDepth = p.pavilionDepth ?? 0.85;
+  const tableRadius = (p.tableSize ?? 0.45) * 1.0; // relative to girdle
   const crownRadius = 0.75;
   const girdleRadius = 1.0;
   const sides = 8;
@@ -55,17 +55,12 @@ export function createBrilliantCut(): CutGeometry {
   }
 
   // --- Crown star facets: table edge -> crown break ---
-  // Each table edge vertex connects to two crown break vertices
   for (let i = 0; i < sides; i++) {
     const te = 1 + i;
     const teNext = 1 + ((i + 1) % sides);
     const cb = 9 + i;
     const cbPrev = 9 + ((i - 1 + sides) % sides);
-
-    // Star facet: triangle from table edge to two adjacent crown breaks
     faces.push([te, cbPrev, cb]);
-
-    // Upper kite halves: table edge pair with crown break
     faces.push([te, cb, teNext]);
   }
 
@@ -74,7 +69,6 @@ export function createBrilliantCut(): CutGeometry {
     const cb = 9 + i;
     const g0 = 17 + ((i * 2 + 1) % girdleSides);
     const g1 = 17 + ((i * 2 + 2) % girdleSides);
-
     faces.push([cb, g0, g1]);
   }
 
@@ -87,8 +81,7 @@ export function createBrilliantCut(): CutGeometry {
 
   return {
     name: "brilliant",
-    description:
-      "Round brilliant cut — 8-fold symmetry, the classic diamond cut",
+    description: "Round brilliant cut — 8-fold symmetry, the classic diamond cut",
     vertices,
     faces,
   };

@@ -1,12 +1,6 @@
 import { Vector3, Matrix4, Euler, Color } from "three";
-import {
-  CutGeometry,
-  StoneMaterial,
-  Rotation,
-  LightPosition,
-} from "../types";
+import { CutGeometry, RenderParams } from "../types";
 
-const SVG_SIZE = 200;
 const CAMERA_DISTANCE = 5;
 const PROJECTION_SCALE = 80;
 
@@ -17,45 +11,44 @@ interface ProjectedFace {
 }
 
 /**
- * Custom renderer that produces pure <polygon> SVG elements.
+ * Alternate engine: custom <polygon> SVG renderer.
  * Uses Three.js only for math (Vector3, Matrix4, Euler, Color).
- * No DOM needed — generates SVG as a plain string.
+ * No DOM — generates SVG as a plain string.
  */
 export function renderWithCustomEngine(
   geometry: CutGeometry,
-  stone: StoneMaterial,
-  rotation: Rotation,
-  lightPosition: LightPosition,
-  colorOverride?: string
+  params: RenderParams
 ): string {
-  // Convert vertices to Vector3 and apply rotation
+  const { stone } = params;
+  const shininess = params.shininess ?? stone.shininess;
+  const ior = params.refractionIndex ?? stone.ior;
+
   const euler = new Euler(
-    (rotation.x * Math.PI) / 180,
-    (rotation.y * Math.PI) / 180,
-    (rotation.z * Math.PI) / 180
+    (params.rotation.x * Math.PI) / 180,
+    (params.rotation.y * Math.PI) / 180,
+    (params.rotation.z * Math.PI) / 180
   );
   const rotMatrix = new Matrix4().makeRotationFromEuler(euler);
-
   const transformed = geometry.vertices.map(([x, y, z]) =>
     new Vector3(x, y, z).applyMatrix4(rotMatrix)
   );
 
-  // Color setup
-  const baseColor = new Color(colorOverride ?? stone.baseColor);
-  const highlightColor = colorOverride
-    ? new Color(colorOverride).lerp(new Color("#FFFFFF"), 0.5)
+  const baseColor = new Color(params.colorOverride ?? stone.baseColor);
+  const highlightColor = params.colorOverride
+    ? new Color(params.colorOverride).lerp(new Color("#FFFFFF"), 0.5)
     : new Color(stone.highlightColor);
-  const shadowColor = colorOverride
-    ? new Color(colorOverride).lerp(new Color("#000000"), 0.4)
+  const shadowColor = params.colorOverride
+    ? new Color(params.colorOverride).lerp(new Color("#000000"), 0.4)
     : new Color(stone.shadowColor);
 
-  const lightDir = new Vector3(
-    lightPosition.x,
-    lightPosition.y,
-    lightPosition.z
-  ).normalize();
+  const lightColor = new Color(params.light.color);
+  const lightIntensity = params.light.intensity;
+  const { x, y, z } = params.light.position;
+  const lightDir = new Vector3(x, y, z).normalize();
 
-  // Process each face
+  const iorContrast = Math.min(2.0, ior / 1.5);
+  const size = params.size;
+
   const projectedFaces: ProjectedFace[] = [];
 
   for (const [i0, i1, i2] of geometry.faces) {
@@ -63,29 +56,42 @@ export function renderWithCustomEngine(
     const v1 = transformed[i1];
     const v2 = transformed[i2];
 
-    // Face normal
     const edge1 = new Vector3().subVectors(v1, v0);
     const edge2 = new Vector3().subVectors(v2, v0);
     const normal = new Vector3().crossVectors(edge1, edge2).normalize();
 
-    // Backface culling (camera looks down -z, so faces pointing toward camera have +z normals)
+    // Backface culling
     if (normal.z <= 0) continue;
 
-    // Lighting
-    const intensity = Math.max(0, normal.dot(lightDir));
-    const adjusted = Math.pow(intensity, 2 - stone.shininess);
+    const diffuse = Math.max(0, Math.min(1, normal.dot(lightDir)));
+    const shaped = Math.pow(diffuse * lightIntensity, iorContrast * (2 - shininess));
+    const t = Math.max(0, Math.min(1, shaped));
 
     const faceColor =
-      adjusted < 0.5
-        ? shadowColor.clone().lerp(baseColor, adjusted * 2)
-        : baseColor.clone().lerp(highlightColor, (adjusted - 0.5) * 2);
+      t < 0.5
+        ? shadowColor.clone().lerp(baseColor, t * 2)
+        : baseColor.clone().lerp(highlightColor, (t - 0.5) * 2);
 
-    // Perspective projection
+    faceColor.r = Math.min(1, faceColor.r * lightColor.r);
+    faceColor.g = Math.min(1, faceColor.g * lightColor.g);
+    faceColor.b = Math.min(1, faceColor.b * lightColor.b);
+
+    if (ior > 1.8) {
+      const dispersion = (ior - 1.8) * 0.3 * (1 - diffuse);
+      faceColor.r = Math.min(1, faceColor.r + dispersion * 0.4);
+      faceColor.b = Math.min(1, faceColor.b + dispersion * 0.7);
+    }
+
+    const amb = params.ambientIntensity;
+    faceColor.r = Math.min(1, Math.max(0, faceColor.r + amb * baseColor.r));
+    faceColor.g = Math.min(1, Math.max(0, faceColor.g + amb * baseColor.g));
+    faceColor.b = Math.min(1, Math.max(0, faceColor.b + amb * baseColor.b));
+
     const project = (v: Vector3): [number, number] => {
       const scale = CAMERA_DISTANCE / (CAMERA_DISTANCE - v.z);
       return [
-        SVG_SIZE / 2 + v.x * PROJECTION_SCALE * scale,
-        SVG_SIZE / 2 - v.y * PROJECTION_SCALE * scale,
+        size / 2 + v.x * PROJECTION_SCALE * scale,
+        size / 2 - v.y * PROJECTION_SCALE * scale,
       ];
     };
 
@@ -99,16 +105,15 @@ export function renderWithCustomEngine(
   // Painter's algorithm: back-to-front
   projectedFaces.sort((a, b) => a.depth - b.depth);
 
-  // Build SVG
   const polygons = projectedFaces.map((face) => {
     const pts = face.points
-      .map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`)
+      .map(([px, py]) => `${px.toFixed(2)},${py.toFixed(2)}`)
       .join(" ");
     return `  <polygon points="${pts}" fill="${face.fillColor}" stroke="${face.fillColor}" stroke-width="0.5"/>`;
   });
 
   return [
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SVG_SIZE} ${SVG_SIZE}" width="${SVG_SIZE}" height="${SVG_SIZE}">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" style="background:${params.background}">`,
     ...polygons,
     `</svg>`,
   ].join("\n");

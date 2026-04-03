@@ -12,15 +12,16 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.12.1",
-    "three": "^0.175.0",
+    "@resvg/resvg-js": "^2.6.2",
     "jsdom": "^26.1.0",
+    "three": "^0.175.0",
     "zod": "^3.24.0"
   },
   "devDependencies": {
-    "@types/three": "^0.175.0",
     "@types/jsdom": "^21.1.7",
-    "typescript": "^5.5.3",
-    "tsup": "^8.4.0"
+    "@types/three": "^0.175.0",
+    "tsup": "^8.4.0",
+    "typescript": "^5.5.3"
   },
   "private": true
 }

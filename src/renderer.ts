@@ -1,36 +1,38 @@
-import {
-  CutGeometry,
-  StoneMaterial,
-  Rotation,
-  LightPosition,
-} from "./types";
+import { Resvg } from "@resvg/resvg-js";
+import { RenderParams } from "./types";
+import { CutGeometry } from "./types";
 import { renderWithThreeJS } from "./engines/threejs";
 import { renderWithCustomEngine } from "./engines/custom";
 
 export type Engine = "threejs" | "custom";
 
-export function renderGemToSvg(
+export interface RenderResult {
+  svg?: string;
+  png?: Buffer;
+}
+
+export function renderGem(
   geometry: CutGeometry,
-  stone: StoneMaterial,
-  rotation: Rotation,
-  lightPosition: LightPosition,
-  colorOverride?: string,
+  params: RenderParams,
   engine: Engine = "threejs"
-): string {
-  if (engine === "custom") {
-    return renderWithCustomEngine(
-      geometry,
-      stone,
-      rotation,
-      lightPosition,
-      colorOverride
-    );
+): RenderResult {
+  const svg =
+    engine === "custom"
+      ? renderWithCustomEngine(geometry, params)
+      : renderWithThreeJS(geometry, params);
+
+  const result: RenderResult = {};
+
+  if (params.format === "svg" || params.format === "both") {
+    result.svg = svg;
   }
-  return renderWithThreeJS(
-    geometry,
-    stone,
-    rotation,
-    lightPosition,
-    colorOverride
-  );
+
+  if (params.format === "png" || params.format === "both") {
+    const resvg = new Resvg(svg, {
+      fitTo: { mode: "width", value: params.size },
+    });
+    result.png = Buffer.from(resvg.render().asPng());
+  }
+
+  return result;
 }

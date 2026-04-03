@@ -1,6 +1,6 @@
-import { CutGeometry, Point3, Face } from "../../types";
+import { CutGeometry, CutProportions, Point3, Face } from "../../types";
 
-/** Create an octagonal ring (rectangle with cut corners) at given y and scale */
+/** Octagonal ring (rectangle with cut corners) at a given y and scale */
 function octRing(
   scaleX: number,
   scaleZ: number,
@@ -10,18 +10,22 @@ function octRing(
   const cx = scaleX * cornerCut;
   const cz = scaleZ * cornerCut;
   return [
-    [scaleX, y, cz],       // right, toward front
-    [cx, y, scaleZ],        // toward right, front
-    [-cx, y, scaleZ],       // toward left, front
-    [-scaleX, y, cz],       // left, toward front
-    [-scaleX, y, -cz],      // left, toward back
-    [-cx, y, -scaleZ],      // toward left, back
-    [cx, y, -scaleZ],       // toward right, back
-    [scaleX, y, -cz],       // right, toward back
+    [ scaleX,  y,  cz],
+    [ cx,      y,  scaleZ],
+    [-cx,      y,  scaleZ],
+    [-scaleX,  y,  cz],
+    [-scaleX,  y, -cz],
+    [-cx,      y, -scaleZ],
+    [ cx,      y, -scaleZ],
+    [ scaleX,  y, -cz],
   ];
 }
 
-export function createEmeraldCut(): CutGeometry {
+export function createEmeraldCut(p: CutProportions = {}): CutGeometry {
+  const crownHeight = p.crownHeight ?? 0.3;
+  const pavilionDepth = p.pavilionDepth ?? 0.7;
+  const tableScale = p.tableSize ?? 0.55;
+
   const vertices: Point3[] = [];
   const faces: Face[] = [];
 
@@ -30,34 +34,31 @@ export function createEmeraldCut(): CutGeometry {
   const cornerCut = 0.4;
 
   // Ring 0 (verts 0..7): table
-  const tableVerts = octRing(aspectX * 0.55, aspectZ * 0.55, 0.3, cornerCut);
-  vertices.push(...tableVerts);
+  vertices.push(...octRing(aspectX * tableScale, aspectZ * tableScale, crownHeight, cornerCut));
 
   // Ring 1 (verts 8..15): crown step
-  const crownStepVerts = octRing(aspectX * 0.8, aspectZ * 0.8, 0.15, cornerCut);
-  vertices.push(...crownStepVerts);
+  const crownStep = tableScale + (1 - tableScale) * 0.5;
+  vertices.push(...octRing(aspectX * crownStep, aspectZ * crownStep, crownHeight * 0.5, cornerCut));
 
   // Ring 2 (verts 16..23): girdle
-  const girdleVerts = octRing(aspectX, aspectZ, 0, cornerCut);
-  vertices.push(...girdleVerts);
+  vertices.push(...octRing(aspectX, aspectZ, 0, cornerCut));
 
   // Ring 3 (verts 24..31): pavilion step
-  const pavStepVerts = octRing(aspectX * 0.65, aspectZ * 0.65, -0.35, cornerCut);
-  vertices.push(...pavStepVerts);
+  const pavStep = 0.65;
+  vertices.push(...octRing(aspectX * pavStep, aspectZ * pavStep, -pavilionDepth * 0.5, cornerCut));
 
-  // 32: keel center (bottom point)
-  vertices.push([0, -0.7, 0]);
+  // 32: keel point
+  vertices.push([0, -pavilionDepth, 0]);
   const keelIdx = 32;
 
   const sides = 8;
 
-  // --- Table: 6 triangles filling the octagon ---
-  // Fan from vertex 0
+  // --- Table: fan of 6 triangles ---
   for (let i = 1; i < sides - 1; i++) {
     faces.push([0, i, i + 1]);
   }
 
-  // --- Crown step facets: ring 0 -> ring 1 ---
+  // --- Crown step: ring 0 -> ring 1 ---
   for (let i = 0; i < sides; i++) {
     const t0 = i;
     const t1 = (i + 1) % sides;
@@ -96,8 +97,7 @@ export function createEmeraldCut(): CutGeometry {
 
   return {
     name: "emerald",
-    description:
-      "Emerald step cut — rectangular with cut corners and parallel step facets",
+    description: "Emerald step cut — rectangular with cut corners and parallel step facets",
     vertices,
     faces,
   };

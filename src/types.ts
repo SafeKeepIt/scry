@@ -19,7 +19,9 @@ export interface StoneMaterial {
   baseColor: string;
   highlightColor: string;
   shadowColor: string;
+  /** 0–1: controls steepness of shadow→highlight ramp */
   shininess: number;
+  /** Index of refraction — drives ramp contrast and dispersion */
   ior: number;
 }
 
@@ -30,18 +32,50 @@ export interface Rotation {
   z: number;
 }
 
-/** Light position in 3D space */
-export interface LightPosition {
-  x: number;
-  y: number;
-  z: number;
+/** Light source definition */
+export interface LightSource {
+  position: { x: number; y: number; z: number };
+  /** Hex colour string, default #ffffff */
+  color: string;
+  /** 0–2, default 1.0 */
+  intensity: number;
 }
 
-/** Parameters for rendering a gem */
+/** Cut proportion overrides (all values 0–1, relative to girdle radius) */
+export interface CutProportions {
+  /** Ratio of table width to girdle diameter. Default varies by cut. */
+  tableSize?: number;
+  /** Crown height as fraction of girdle radius. Default varies by cut. */
+  crownHeight?: number;
+  /** Pavilion depth as fraction of girdle radius. Default varies by cut. */
+  pavilionDepth?: number;
+}
+
+/** Output format for render_gem */
+export type RenderFormat = "svg" | "png" | "both";
+
+/** Full render request */
 export interface RenderParams {
   cut: string;
-  stone: string;
+  /** Resolved stone material — looked up by the server before engine call */
+  stone: StoneMaterial;
   rotation: Rotation;
-  lightPosition: LightPosition;
+  /** Primary light — required */
+  light: LightSource;
+  /** 0–1 ambient fill intensity, default 0.15 */
+  ambientIntensity: number;
+  /** Override the stone's base colour */
   colorOverride?: string;
+  /** Override the stone's shininess (0–1) */
+  shininess?: number;
+  /** Override the stone's IOR (1.0–3.0) — affects ramp contrast + dispersion */
+  refractionIndex?: number;
+  /** Cut proportion overrides */
+  proportions?: CutProportions;
+  /** Output format, default "svg" */
+  format: RenderFormat;
+  /** Output dimensions in pixels, default 200 */
+  size: number;
+  /** Background hex colour, default "#ffffff" */
+  background: string;
 }

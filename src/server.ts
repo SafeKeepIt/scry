@@ -2,7 +2,8 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { getCut, listCuts } from "./gems/cuts/index";
 import { getStone, listStones } from "./gems/stones";
-import { renderGemToSvg } from "./renderer";
+import { renderGem } from "./renderer";
+import { RenderParams } from "./types";
 
 export function createServer(): McpServer {
   const server = new McpServer({
@@ -12,40 +13,69 @@ export function createServer(): McpServer {
 
   server.tool(
     "render_gem",
-    "Render a 3D gemstone as an SVG image",
+    "Render a 3D gemstone. Returns SVG, PNG (as base64 image), or both.",
     {
-      cut: z
-        .string()
-        .describe("Gem cut (e.g. 'brilliant', 'cushion', 'emerald')"),
-      stone: z
-        .string()
-        .describe("Stone type (e.g. 'diamond', 'ruby', 'emerald')"),
+      cut: z.string().describe("Cut name: 'brilliant', 'cushion', or 'emerald'"),
+      stone: z.string().describe("Stone name: 'diamond', 'ruby', or 'emerald'"),
+
       rotation: z.object({
         x: z.number().default(0).describe("X rotation in degrees"),
         y: z.number().default(0).describe("Y rotation in degrees"),
         z: z.number().default(0).describe("Z rotation in degrees"),
-      }),
-      light_position: z.object({
-        x: z.number().default(1).describe("Light X position"),
-        y: z.number().default(2).describe("Light Y position"),
-        z: z.number().default(3).describe("Light Z position"),
-      }),
-      color_override: z
-        .string()
-        .regex(/^#[0-9a-fA-F]{6}$/)
-        .optional()
-        .describe("Optional hex color override (e.g. '#FF0000')"),
+      }).default({}),
+
+      light: z.object({
+        position: z.object({
+          x: z.number().default(1),
+          y: z.number().default(2),
+          z: z.number().default(3),
+        }).default({}),
+        color: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#ffffff")
+          .describe("Light colour as hex"),
+        intensity: z.number().min(0).max(2).default(1.0)
+          .describe("Light intensity 0–2"),
+      }).default({}),
+
+      ambient_intensity: z.number().min(0).max(1).default(0.15)
+        .describe("Ambient fill intensity 0–1"),
+
+      color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional()
+        .describe("Override stone base colour"),
+      shininess: z.number().min(0).max(1).optional()
+        .describe("Override shininess 0–1 (controls highlight spread)"),
+      refraction_index: z.number().min(1).max(3).optional()
+        .describe("Override IOR 1–3 (higher = more sparkle and dispersion)"),
+
+      proportions: z.object({
+        table_size: z.number().min(0.1).max(0.9).optional()
+          .describe("Table width as fraction of girdle diameter"),
+        crown_height: z.number().min(0.05).max(0.8).optional()
+          .describe("Crown height as fraction of girdle radius"),
+        pavilion_depth: z.number().min(0.3).max(1.5).optional()
+          .describe("Pavilion depth as fraction of girdle radius"),
+      }).optional(),
+
+      format: z.enum(["svg", "png", "both"]).default("svg")
+        .describe("Output format"),
+      size: z.number().int().min(64).max(2048).default(200)
+        .describe("Output dimensions in pixels"),
+      background: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#ffffff")
+        .describe("Background colour"),
     },
-    async ({ cut, stone, rotation, light_position, color_override }) => {
-      const cutGeometry = getCut(cut);
+    async ({
+      cut, stone, rotation, light, ambient_intensity,
+      color, shininess, refraction_index, proportions,
+      format, size, background,
+    }) => {
+      const cutGeometry = getCut(cut, proportions ? {
+        tableSize: proportions.table_size,
+        crownHeight: proportions.crown_height,
+        pavilionDepth: proportions.pavilion_depth,
+      } : undefined);
+
       if (!cutGeometry) {
         return {
-          content: [
-            {
-              type: "text" as const,
-              text: `Unknown cut: '${cut}'. Use list_cuts to see available cuts.`,
-            },
-          ],
+          content: [{ type: "text" as const, text: `Unknown cut: '${cut}'. Use list_cuts.` }],
           isError: true,
         };
       }
@@ -53,62 +83,98 @@ export function createServer(): McpServer {
       const stoneMaterial = getStone(stone);
       if (!stoneMaterial) {
         return {
-          content: [
-            {
-              type: "text" as const,
-              text: `Unknown stone: '${stone}'. Use list_stones to see available stones.`,
-            },
-          ],
+          content: [{ type: "text" as const, text: `Unknown stone: '${stone}'. Use list_stones.` }],
           isError: true,
         };
       }
 
-      const svg = renderGemToSvg(
-        cutGeometry,
-        stoneMaterial,
+      const params: RenderParams = {
+        cut,
+        stone: stoneMaterial,
         rotation,
-        light_position,
-        color_override
-      );
-
-      return {
-        content: [{ type: "text" as const, text: svg }],
+        light: {
+          position: light.position,
+          color: light.color,
+          intensity: light.intensity,
+        },
+        ambientIntensity: ambient_intensity,
+        colorOverride: color,
+        shininess,
+        refractionIndex: refraction_index,
+        proportions: proportions ? {
+          tableSize: proportions.table_size,
+          crownHeight: proportions.crown_height,
+          pavilionDepth: proportions.pavilion_depth,
+        } : undefined,
+        format,
+        size,
+        background,
       };
+
+      const result = renderGem(cutGeometry, params);
+      const content: Array<
+        | { type: "text"; text: string }
+        | { type: "image"; data: string; mimeType: string }
+      > = [];
+
+      if (result.svg) {
+        content.push({ type: "text", text: result.svg });
+      }
+      if (result.png) {
+        content.push({
+          type: "image",
+          data: result.png.toString("base64"),
+          mimeType: "image/png",
+        });
+      }
+
+      return { content };
     }
   );
 
   server.tool(
     "list_cuts",
-    "List all available gemstone cut types",
+    "List available gem cuts with descriptions and face counts",
     {},
     async () => {
       const cuts = listCuts();
-      const result = cuts.map((c) => ({
-        name: c.name,
-        description: c.description,
-        faceCount: c.faces.length,
-        vertexCount: c.vertices.length,
-      }));
       return {
-        content: [{ type: "text" as const, text: JSON.stringify(result, null, 2) }],
+        content: [{
+          type: "text" as const,
+          text: JSON.stringify(
+            cuts.map((c) => ({
+              name: c.name,
+              description: c.description,
+              faces: c.faces.length,
+              vertices: c.vertices.length,
+            })),
+            null, 2
+          ),
+        }],
       };
     }
   );
 
   server.tool(
     "list_stones",
-    "List all available stone types with colors and properties",
+    "List available stone types with colours, shininess, and index of refraction",
     {},
     async () => {
       const stones = listStones();
-      const result = stones.map((s) => ({
-        name: s.name,
-        displayName: s.displayName,
-        defaultColor: s.baseColor,
-        ior: s.ior,
-      }));
       return {
-        content: [{ type: "text" as const, text: JSON.stringify(result, null, 2) }],
+        content: [{
+          type: "text" as const,
+          text: JSON.stringify(
+            stones.map((s) => ({
+              name: s.name,
+              displayName: s.displayName,
+              baseColor: s.baseColor,
+              shininess: s.shininess,
+              ior: s.ior,
+            })),
+            null, 2
+          ),
+        }],
       };
     }
   );
