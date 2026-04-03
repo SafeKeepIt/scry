@@ -30,3 +30,13 @@ jobs:
       - run: npm publish
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Record released note
+        run: |
+          git fetch origin 'refs/notes/*:refs/notes/*' || true
+          git config user.email "actions@github.com"
+          git config user.name "GitHub Actions"
+          git notes add -f -m "released: ${{ github.ref_name }}"
+          git push origin refs/notes/commits
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
