@@ -47,13 +47,29 @@ export function register(server: McpServer): void {
         };
       }
 
-      const raw = Buffer.from(await res.arrayBuffer());
-      const image = sharp(raw);
-      const { width = 0, height = 0 } = await image.metadata();
+      let raw: Buffer;
+      try {
+        raw = Buffer.from(await res.arrayBuffer());
+      } catch (err) {
+        return {
+          content: [{ type: "text" as const, text: `Failed to read image body from ${url}: ${String(err)}` }],
+          isError: true,
+        };
+      }
 
-      const buf = width > MAX_DIMENSION || height > MAX_DIMENSION
-        ? await image.resize(MAX_DIMENSION, MAX_DIMENSION, { fit: "inside" }).toBuffer()
-        : raw;
+      let buf: Buffer;
+      try {
+        const image = sharp(raw);
+        const { width = 0, height = 0 } = await image.metadata();
+        buf = width > MAX_DIMENSION || height > MAX_DIMENSION
+          ? await image.resize(MAX_DIMENSION, MAX_DIMENSION, { fit: "inside" }).toBuffer()
+          : raw;
+      } catch (err) {
+        return {
+          content: [{ type: "text" as const, text: `Failed to process image from ${url}: ${String(err)}` }],
+          isError: true,
+        };
+      }
 
       return {
         content: [
