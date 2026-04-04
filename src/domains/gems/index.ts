@@ -1,5 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
+import type { Logger } from "pino";
 import { getCut, listCuts } from "./cuts/index";
 import { getStone, listStones } from "./stones";
 import { renderGem } from "../../renderer";
@@ -62,7 +63,8 @@ const glossary: Record<string, string> = {
   background: "The background colour behind the gem, as a hex code.",
 };
 
-export function register(server: McpServer): void {
+export function register(server: McpServer, logger: Logger): void {
+  const log = logger.child({ name: "scry.domain.gems" });
   server.tool(
     "render_gem",
     "Render a 3D gemstone as an image. Use format 'png' for display. For unknown stones, pass the stone name plus color and refraction_index to render a custom gem.",
@@ -154,10 +156,12 @@ export function register(server: McpServer): void {
 
       if (!stoneMaterial) {
         if (!color) {
+          log.warn({ stone }, "Unknown stone, no color provided");
           return {
             content: [{ type: "text" as const, text: `Unknown gem: '${stone}'. Provide color to render a custom stone.` }],
           };
         }
+        log.debug({ stone, color }, "Unknown stone — synthesising material");
         stoneMaterial = syntheticStone(stone, color, shininess ?? 0.75, refraction_index ?? 1.65, highlight_color, shadow_color);
         colorOverride = undefined;
       }
@@ -188,7 +192,8 @@ export function register(server: McpServer): void {
         background,
       };
 
-      const result = renderGem(cutGeometry, params);
+      log.debug({ stone: stoneMaterial.name, cut, format }, "rendering gem");
+      const result = renderGem(cutGeometry, params, "threejs", log);
       const content: Array<
         | { type: "text"; text: string }
         | { type: "image"; data: string; mimeType: string }

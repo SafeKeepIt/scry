@@ -1,6 +1,6 @@
 import { Resvg } from "@resvg/resvg-js";
-import { RenderParams } from "./types";
-import { CutGeometry } from "./types";
+import type { Logger } from "pino";
+import { RenderParams, CutGeometry } from "./types";
 import { renderWithThreeJS } from "./engines/threejs";
 import { renderWithCustomEngine } from "./engines/custom";
 
@@ -14,12 +14,16 @@ export interface RenderResult {
 export function renderGem(
   geometry: CutGeometry,
   params: RenderParams,
-  engine: Engine = "threejs"
+  engine: Engine = "threejs",
+  logger: Logger,
 ): RenderResult {
+  const log = logger.child({ name: "scry.renderer" });
+  log.debug({ engine, format: params.format, stone: params.stone.name, cut: params.cut }, "rendering");
+
   const svg =
     engine === "custom"
-      ? renderWithCustomEngine(geometry, params)
-      : renderWithThreeJS(geometry, params);
+      ? renderWithCustomEngine(geometry, params, log)
+      : renderWithThreeJS(geometry, params, log);
 
   const result: RenderResult = {};
 
@@ -34,5 +38,6 @@ export function renderGem(
     result.png = Buffer.from(resvg.render().asPng());
   }
 
+  log.debug({ engine, format: params.format }, "render complete");
   return result;
 }

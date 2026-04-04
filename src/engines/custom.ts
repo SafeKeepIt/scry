@@ -1,4 +1,5 @@
 import { Vector3, Matrix4, Euler, Color } from "three";
+import type { Logger } from "pino";
 import { CutGeometry, RenderParams } from "../types";
 
 const CAMERA_DISTANCE = 5;
@@ -17,8 +18,11 @@ interface ProjectedFace {
  */
 export function renderWithCustomEngine(
   geometry: CutGeometry,
-  params: RenderParams
+  params: RenderParams,
+  logger: Logger,
 ): string {
+  const log = logger.child({ name: "scry.engine.custom" });
+  log.debug({ stone: params.stone.name, cut: geometry.name, size: params.size }, "custom engine starting");
   const { stone } = params;
   const shininess = params.shininess ?? stone.shininess;
   const ior = params.refractionIndex ?? stone.ior;

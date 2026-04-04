@@ -12,6 +12,7 @@ import {
   Vector3,
 } from "three";
 import { SVGRenderer } from "three/examples/jsm/renderers/SVGRenderer.js";
+import type { Logger } from "pino";
 import { CutGeometry, RenderParams } from "../types";
 
 /**
@@ -23,12 +24,15 @@ import { CutGeometry, RenderParams } from "../types";
  */
 export function renderWithThreeJS(
   geometry: CutGeometry,
-  params: RenderParams
+  params: RenderParams,
+  logger: Logger,
 ): string {
+  const log = logger.child({ name: "scry.engine.threejs" });
   const dom = new JSDOM("<!DOCTYPE html><html><body></body></html>");
   const prev = (globalThis as any).document;
   (globalThis as any).document = dom.window.document;
 
+  log.debug({ stone: params.stone.name, cut: geometry.name, size: params.size }, "SVGRenderer starting");
   try {
     const geom = buildGeometry(geometry, params);
     const mesh = new Mesh(
@@ -59,6 +63,7 @@ export function renderWithThreeJS(
 
     const svgEl = renderer.domElement;
     svgEl.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    log.debug("SVGRenderer complete");
     return svgEl.outerHTML;
   } finally {
     if (prev === undefined) delete (globalThis as any).document;

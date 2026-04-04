@@ -42,6 +42,12 @@ A workflow is called differently in different agents: plans, tasks, workstreams 
 
 Ending the workflow must follow the following steps in this order.
 
+### ⛔ User approval gate
+
+STOP. Before doing anything else, you MUST ask the user for explicit approval to merge and push.
+Present a summary of what will be merged (branch name, commit count, HEAD sha) and wait for confirmation.
+Do NOT proceed with any of the steps below until the user says yes.
+
 ### Marker tag
 
 You must add a tag named `archive/<feature-id>` to the feature branch you're merging.
