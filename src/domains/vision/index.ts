@@ -9,7 +9,7 @@ export function register(server: McpServer): void {
     "inspect_image",
     "Fetch an image from a URL and return it so you can analyse its visual content. Use this when the user points at a gem image and wants it rendered. After calling this, extract: cut style (brilliant, emerald, or cushion), stone type (e.g. 'sapphire'), base color, highlight color, shadow color, shininess, refraction_index, and if visible: transmission, thickness, attenuation_color, attenuation_distance, and dispersion — then pass all of those directly to render_gem. If the stone is unrecognised, use its name as-is and provide all colour and optical parameters so render_gem can synthesise it.",
     {
-      url: z.string().url().describe("Public URL of the image to inspect"),
+      url: z.string().describe("Public URL of the image to inspect"),
     },
     async ({ url }) => {
       let res: Response;
