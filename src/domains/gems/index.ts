@@ -35,10 +35,10 @@ const glossary: Record<string, string> = {
 export function register(server: McpServer): void {
   server.tool(
     "render_gem",
-    "Render a 3D gemstone as an image. Use format 'png' for display. Call describe if any parameter names are unfamiliar.",
+    "Render a 3D gemstone as an image. Use format 'png' for display. Any colour can be approximated with colorOverride; any sparkle level with refraction_index.",
     {
-      cut: z.string().describe("Cut name — see list_cuts"),
-      stone: z.string().describe("Stone name — see list_stones"),
+      cut: z.string().describe("Cut style, e.g. 'brilliant'"),
+      stone: z.string().describe("Stone type, e.g. 'diamond'"),
 
       rotation: z.object({
         x: z.number().default(0).describe("Pitch in degrees"),
@@ -105,8 +105,7 @@ export function register(server: McpServer): void {
       const stoneMaterial = getStone(stone);
       if (!stoneMaterial) {
         return {
-          content: [{ type: "text" as const, text: `Unknown stone: '${stone}'. Use list_stones.` }],
-          isError: true,
+          content: [{ type: "text" as const, text: `Unknown gem: '${stone}'` }],
         };
       }
 
