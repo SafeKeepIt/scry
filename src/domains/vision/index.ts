@@ -16,15 +16,22 @@ export function register(server: McpServer): void {
       try {
         res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
       } catch (err) {
+        const reason = String(err);
+        const hint = reason.includes("timeout") ? " The server took too long to respond." :
+                     reason.includes("ENOTFOUND") ? " The hostname could not be resolved — check the URL." :
+                     reason.includes("ECONNREFUSED") ? " The connection was refused — the server may be down." : "";
         return {
-          content: [{ type: "text" as const, text: `Failed to fetch image: ${String(err)}` }],
+          content: [{ type: "text" as const, text: `Could not load image from ${url}: ${reason}.${hint} Try a different URL.` }],
           isError: true,
         };
       }
 
       if (!res.ok) {
+        const hint = res.status === 403 ? " The server denied access — the image may require authentication or a signed URL." :
+                     res.status === 404 ? " The image was not found — it may have been removed or the URL is wrong." :
+                     res.status === 429 ? " The server is rate-limiting requests — try again shortly." : "";
         return {
-          content: [{ type: "text" as const, text: `HTTP ${res.status} fetching image` }],
+          content: [{ type: "text" as const, text: `Server returned ${res.status} for ${url}.${hint} Try a different URL.` }],
           isError: true,
         };
       }
@@ -33,8 +40,9 @@ export function register(server: McpServer): void {
       const mimeType = contentType.split(";")[0].trim();
 
       if (!mimeType.startsWith("image/")) {
+        const hint = mimeType === "text/html" ? " The URL points to a webpage, not a direct image link. Try right-clicking the image and copying the image URL directly." : "";
         return {
-          content: [{ type: "text" as const, text: `URL did not return an image (got ${mimeType})` }],
+          content: [{ type: "text" as const, text: `URL returned ${mimeType} instead of an image.${hint}` }],
           isError: true,
         };
       }
