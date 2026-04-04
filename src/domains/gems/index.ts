@@ -3,7 +3,37 @@ import { z } from "zod";
 import { getCut, listCuts } from "./cuts/index";
 import { getStone, listStones } from "./stones";
 import { renderGem } from "../../renderer";
-import { RenderParams } from "../../types";
+import { RenderParams, StoneMaterial } from "../../types";
+
+function hexToRgb(hex: string): [number, number, number] {
+  return [
+    parseInt(hex.slice(1, 3), 16),
+    parseInt(hex.slice(3, 5), 16),
+    parseInt(hex.slice(5, 7), 16),
+  ];
+}
+
+function rgbToHex(r: number, g: number, b: number): string {
+  return `#${r.toString(16).padStart(2, "0")}${g.toString(16).padStart(2, "0")}${b.toString(16).padStart(2, "0")}`;
+}
+
+function syntheticStone(
+  name: string, baseColor: string, shininess: number, ior: number,
+  highlightOverride?: string, shadowOverride?: string,
+): StoneMaterial {
+  const [r, g, b] = hexToRgb(baseColor);
+  const highlightColor = highlightOverride ?? rgbToHex(
+    Math.round(r + (255 - r) * 0.5),
+    Math.round(g + (255 - g) * 0.5),
+    Math.round(b + (255 - b) * 0.5),
+  );
+  const shadowColor = shadowOverride ?? rgbToHex(
+    Math.round(r * 0.45),
+    Math.round(g * 0.45),
+    Math.round(b * 0.45),
+  );
+  return { name, displayName: name, baseColor, highlightColor, shadowColor, shininess, ior };
+}
 
 const glossary: Record<string, string> = {
   cut: "The shape the gem has been carved into — e.g. a brilliant cut is round with triangular facets, an emerald cut is rectangular with step-like facets.",
@@ -35,7 +65,7 @@ const glossary: Record<string, string> = {
 export function register(server: McpServer): void {
   server.tool(
     "render_gem",
-    "Render a 3D gemstone as an image. Use format 'png' for display. Any colour can be approximated with colorOverride; any sparkle level with refraction_index.",
+    "Render a 3D gemstone as an image. Use format 'png' for display. For unknown stones, pass the stone name plus color and refraction_index to render a custom gem.",
     {
       cut: z.string().describe("Cut style, e.g. 'brilliant'"),
       stone: z.string().describe("Stone type, e.g. 'diamond'"),
@@ -62,11 +92,28 @@ export function register(server: McpServer): void {
         .describe("0–1"),
 
       color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional()
-        .describe("Hex colour override"),
+        .describe("Base hex colour"),
+      highlight_color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional()
+        .describe("Highlight hex colour"),
+      shadow_color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional()
+        .describe("Shadow hex colour"),
       shininess: z.number().min(0).max(1).optional()
         .describe("0–1"),
       refraction_index: z.number().min(1).max(3).optional()
         .describe("IOR 1–3"),
+
+      transmission: z.object({
+        transmission: z.number().min(0).max(1).optional()
+          .describe("0–1, 1 = fully transparent"),
+        thickness: z.number().min(0).optional()
+          .describe("Volume depth in scene units"),
+        attenuation_color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional()
+          .describe("Hex colour absorbed through the volume"),
+        attenuation_distance: z.number().min(0).optional()
+          .describe("Distance for full attenuation"),
+        dispersion: z.number().min(0).max(1).optional()
+          .describe("Spectral colour splitting — gem fire"),
+      }).optional(),
 
       proportions: z.object({
         table_size: z.number().min(0.1).max(0.9).optional()
@@ -86,7 +133,7 @@ export function register(server: McpServer): void {
     },
     async ({
       cut, stone, rotation, light, ambient_intensity,
-      color, shininess, refraction_index, proportions,
+      color, highlight_color, shadow_color, shininess, refraction_index, transmission, proportions,
       format, size, background,
     }) => {
       const cutGeometry = getCut(cut, proportions ? {
@@ -102,11 +149,17 @@ export function register(server: McpServer): void {
         };
       }
 
-      const stoneMaterial = getStone(stone);
+      let stoneMaterial = getStone(stone);
+      let colorOverride = color;
+
       if (!stoneMaterial) {
-        return {
-          content: [{ type: "text" as const, text: `Unknown gem: '${stone}'` }],
-        };
+        if (!color) {
+          return {
+            content: [{ type: "text" as const, text: `Unknown gem: '${stone}'. Provide color to render a custom stone.` }],
+          };
+        }
+        stoneMaterial = syntheticStone(stone, color, shininess ?? 0.75, refraction_index ?? 1.65, highlight_color, shadow_color);
+        colorOverride = undefined;
       }
 
       const params: RenderParams = {
@@ -115,9 +168,16 @@ export function register(server: McpServer): void {
         rotation,
         light: { position: light.position, color: light.color, intensity: light.intensity },
         ambientIntensity: ambient_intensity,
-        colorOverride: color,
+        colorOverride,
         shininess,
         refractionIndex: refraction_index,
+        transmission: transmission ? {
+          transmission: transmission.transmission,
+          thickness: transmission.thickness,
+          attenuationColor: transmission.attenuation_color,
+          attenuationDistance: transmission.attenuation_distance,
+          dispersion: transmission.dispersion,
+        } : undefined,
         proportions: proportions ? {
           tableSize: proportions.table_size,
           crownHeight: proportions.crown_height,

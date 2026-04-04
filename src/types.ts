@@ -12,8 +12,22 @@ export interface CutGeometry {
   faces: Face[];
 }
 
+/** Physical transmission properties for glTF rendering */
+export interface TransmissionProperties {
+  /** 0–1: how much light passes through (1 = fully transparent) */
+  transmission?: number;
+  /** Depth of the volume in scene units */
+  thickness?: number;
+  /** Hex colour of light absorbed as it travels through the volume */
+  attenuationColor?: string;
+  /** Distance at which attenuation colour becomes full strength */
+  attenuationDistance?: number;
+  /** Strength of white-light splitting into spectral colours (gem "fire") */
+  dispersion?: number;
+}
+
 /** Stone material properties */
-export interface StoneMaterial {
+export interface StoneMaterial extends TransmissionProperties {
   name: string;
   displayName: string;
   baseColor: string;
@@ -70,6 +84,8 @@ export interface RenderParams {
   shininess?: number;
   /** Override the stone's IOR (1.0–3.0) — affects ramp contrast + dispersion */
   refractionIndex?: number;
+  /** Physical transmission properties — used by glTF renderer */
+  transmission?: TransmissionProperties;
   /** Cut proportion overrides */
   proportions?: CutProportions;
   /** Output format, default "svg" */
